@@ -1,19 +1,17 @@
-# Deployment tools
+# Lakehouse deployment tools
 
-PowerShell deployment helpers for the Lakehouse stacks.
+PowerShell helpers for the complete Lakehouse environment.
 
 Run from the repository root:
 
 ```powershell
-.\\tools\\deployment\\up.ps1                 # Lakehouse + Hadoop
-.\\tools\\deployment\\up.ps1 -Stack lakehouse
-.\\tools\\deployment\\up.ps1 -Stack hadoop
-.\\tools\\deployment\\status.ps1
-.\\tools\\deployment\\logs.ps1 -Stack lakehouse
-.\\tools\\deployment\\logs.ps1 -Stack hadoop
-.\\tools\\deployment\\down.ps1                # stop both stacks
+.\tools\deployment\up.ps1
+.\tools\deployment\status.ps1
+.\tools\deployment\logs.ps1
+.\tools\deployment\logs.ps1 airflow-scheduler
+.\tools\deployment\down.ps1
 ```
 
-The Lakehouse stack includes its Airflow services through Compose `include`. Hadoop is managed separately through `platform/deployment/hadoop-compose.yml`.
+All commands use `platform/deployment/docker-compose.yml`, which includes the Airflow and Hadoop Compose files.
 
-The scripts validate Compose configuration before starting services and initialize named volumes if missing. The down script stops/removes containers and project networks only; it does not use `down -v` and never deletes persistent volumes.
+The scripts validate the Compose configuration before starting services. Docker Compose creates named volumes when needed. The down script removes containers and project networks only; it does not use `down -v` and preserves persistent volumes.
