@@ -1,6 +1,3 @@
-
-name: lakehouse-hadoop
-
 services:
   namenode:
     image: lakehouse-hadoop:3.4.3
@@ -34,6 +31,24 @@ services:
     networks:
       - iceberg_net
 
+  hdfs-init:
+    image: lakehouse-hadoop:3.4.3
+    hostname: hdfs-init
+    user: hadoop
+    entrypoint: ["/bin/bash", "/opt/hadoop/init-hdfs.sh"]
+    volumes:
+      - ../services/hadoop/init-hdfs.sh:/opt/hadoop/init-hdfs.sh:ro
+      - ../services/hadoop/conf/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ../services/hadoop/conf/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+    environment:
+      HADOOP_HOME: /opt/hadoop
+      HADOOP_CONF_DIR: /opt/hadoop/etc/hadoop
+    depends_on:
+      - namenode
+    restart: "no"
+    networks:
+      - iceberg_net
+
   datanode:
     image: lakehouse-hadoop:3.4.3
     hostname: datanode
@@ -53,7 +68,8 @@ services:
     restart: unless-stopped
     init: true
     depends_on:
-      - namenode
+      hdfs-init:
+        condition: service_completed_successfully
     networks:
       - iceberg_net
 
@@ -76,6 +92,9 @@ services:
     cpus: 1.0
     restart: unless-stopped
     init: true
+    depends_on:
+      hdfs-init:
+        condition: service_completed_successfully
     networks:
       - iceberg_net
 
@@ -137,8 +156,3 @@ volumes:
 
   nodemanager_2_data:
     name: lakehouse_hadoop_nodemanager_2_data
-
-networks:
-  iceberg_net:
-    name: lakehouse_iceberg_net
-    external: true

@@ -14,8 +14,10 @@ x-airflow-common: &airflow-common
     AIRFLOW_CONN_SPARK_DEFAULT: '{"conn_type":"spark","host":"yarn"}'
     AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_JWT_SECRET:?AIRFLOW_JWT_SECRET is required}
     HADOOP_CONF_DIR: /opt/hadoop-conf
+    PYTHONPATH: /opt/airflow
   volumes:
     - ../../applications/airflow/dags:/opt/airflow/dags
+    - ../../applications/airflow/templates:/opt/airflow/templates:ro
     - ../services/airflow/logs:/opt/airflow/logs
     - ../services/airflow/config:/opt/airflow/config
     - ../../applications/airflow/spark:/opt/airflow/spark:ro
