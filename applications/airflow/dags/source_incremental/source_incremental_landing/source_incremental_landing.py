@@ -227,8 +227,8 @@ def build_table_group(table_name):
 
 with DAG(
     dag_id="source_incremental_landing",
-    start_date=datetime(2026, 1, 1),
-    schedule="*/15 * * * *",
+    # start_date=datetime(2026, 1, 1),
+    schedule=None,
     catchup=False,
     tags=["source", "incremental", "landing"],
 ) as dag:

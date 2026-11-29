@@ -308,8 +308,8 @@ def simulate_source_cycle(**context):
 with DAG(
     dag_id="source_simulator_incremental",
     description="Simulate incremental changes in the PostgreSQL source.",
-    start_date=pendulum.datetime(2026, 1, 1, tz="UTC"),
-    schedule="*/15 * * * *",
+    # start_date=pendulum.datetime(2026, 1, 1, tz="UTC"),
+    schedule=None,
     catchup=False,
     max_active_runs=1,
     default_args={
