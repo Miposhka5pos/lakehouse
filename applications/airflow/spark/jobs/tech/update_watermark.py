@@ -1,9 +1,7 @@
 
 import argparse
 import logging
-import uuid
-
-from datetime import datetime, timezone
+from datetime import datetime
 
 from pyspark.sql import SparkSession
 from pyspark.sql.types import (
@@ -26,27 +24,13 @@ logger = logging.getLogger(__name__)
 
 def parse_args():
     parser = argparse.ArgumentParser()
-
-    parser.add_argument(
-        "--table-name",
-        required=True,
-    )
-
-    parser.add_argument(
-        "--updated-at",
-        required=True,
-    )
-
-    parser.add_argument(
-        "--load-id",
-        required=True,
-    )
-
+    parser.add_argument("--table-name", required=True)
+    parser.add_argument("--updated-at", required=True)
+    parser.add_argument("--load-id", required=True)
     return parser.parse_args()
 
 
 def create_watermarks_table(spark):
-    spark.sql("CREATE NAMESPACE IF NOT EXISTS demo.tech")
 
     spark.sql(f"""
         CREATE TABLE IF NOT EXISTS {TARGET_TABLE} (
@@ -61,65 +45,68 @@ def create_watermarks_table(spark):
     """)
 
 
-def update_watermark(
-    spark,
-    table_name,
-    updated_at,
-    load_id,
-):
+def update_watermark(spark, table_name, updated_at, load_id):
+    if updated_at in ("None", "null", ""):
+        logger.info("No watermark to update for %s", table_name)
+        return
+
+    timestamp = datetime.fromisoformat(updated_at)
+    now = datetime.now()
+
     schema = StructType([
         StructField("table_name", StringType(), False),
         StructField("updated_at", TimestampType(), False),
         StructField("load_id", StringType(), False),
+        StructField("created_at", TimestampType(), False),
+        StructField("modified_at", TimestampType(), False),
     ])
 
     source = spark.createDataFrame(
-        [(table_name, updated_at, load_id)],
-        schema=schema,
+        [(
+            table_name,
+            timestamp,
+            load_id,
+            now,
+            now,
+        )],
+        schema,
     )
 
-    view_name = f"watermark_source_{uuid.uuid4().hex}"
+    source.createOrReplaceTempView("watermark_source")
 
-    source.createOrReplaceTempView(view_name)
+    spark.sql(f"""
+        MERGE INTO {TARGET_TABLE} AS target
+        USING watermark_source AS source
+        ON target.table_name = source.table_name
 
-    try:
-        spark.sql(f"""
-            MERGE INTO {TARGET_TABLE} AS target
-            USING {view_name} AS source
-            ON target.table_name = source.table_name
+        WHEN MATCHED AND source.updated_at >= target.updated_at
+        THEN UPDATE SET
+            target.updated_at = source.updated_at,
+            target.modified_at = source.modified_at,
+            target.load_id = source.load_id
 
-            WHEN MATCHED
-                 AND source.updated_at >= target.updated_at
-            THEN UPDATE SET
-                target.updated_at = source.updated_at,
-                target.modified_at = current_timestamp(),
-                target.load_id = source.load_id
+        WHEN NOT MATCHED
+        THEN INSERT (
+            table_name,
+            updated_at,
+            created_at,
+            modified_at,
+            load_id
+        )
+        VALUES (
+            source.table_name,
+            source.updated_at,
+            source.created_at,
+            source.modified_at,
+            source.load_id
+        )
+    """)
 
-            WHEN NOT MATCHED
-            THEN INSERT (
-                table_name,
-                updated_at,
-                created_at,
-                modified_at,
-                load_id
-            )
-            VALUES (
-                source.table_name,
-                source.updated_at,
-                current_timestamp(),
-                current_timestamp(),
-                source.load_id
-            )
-        """)
-
-    finally:
-        spark.catalog.dropTempView(view_name)
+    logger.info("Watermark updated for %s", table_name)
 
 
 def main():
     args = parse_args()
-
-    updated_at = datetime.fromisoformat(args.updated_at)
 
     spark = (
         SparkSession.builder
@@ -128,21 +115,14 @@ def main():
     )
 
     try:
-        logger.info(
-            "Updating watermark for table: %s",
-            args.table_name,
-        )
-
         create_watermarks_table(spark)
 
         update_watermark(
-            spark=spark,
-            table_name=args.table_name,
-            updated_at=updated_at,
-            load_id=args.load_id,
+            spark,
+            args.table_name,
+            args.updated_at,
+            args.load_id,
         )
-
-        logger.info("Watermark updated successfully")
 
     except Exception:
         logger.exception("Failed to update watermark")

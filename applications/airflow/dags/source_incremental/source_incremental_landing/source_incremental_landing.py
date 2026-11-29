@@ -15,6 +15,43 @@ from airflow.providers.standard.operators.python import PythonOperator
 from airflow.providers.apache.spark.operators.spark_submit import SparkSubmitOperator
 from airflow.utils.task_group import TaskGroup
 
+SPARK_PACKAGES = (
+    "org.apache.iceberg:iceberg-spark-runtime-3.5_2.12:1.10.2"
+)
+
+SPARK_CONF = {
+    # YARN
+    "spark.hadoop.yarn.resourcemanager.hostname": "resourcemanager",
+    "spark.hadoop.yarn.resourcemanager.address": "resourcemanager:8032",
+    "spark.yarn.submit.waitAppCompletion": "true",
+    "spark.yarn.stagingDir": "hdfs://namenode:9000/tmp/spark-staging",
+
+    # Resources
+    "spark.executor.instances": "1",
+    "spark.executor.cores": "1",
+    "spark.executor.memory": "1g",
+    "spark.driver.cores": "1",
+    "spark.driver.memory": "1g",
+
+    # HDFS
+    "spark.hadoop.fs.defaultFS": "hdfs://namenode:9000",
+    "spark.hadoop.dfs.client.use.datanode.hostname": "true",
+
+    # Iceberg REST Catalog
+    "spark.sql.extensions": (
+        "org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions"
+    ),
+    "spark.sql.catalog.demo": "org.apache.iceberg.spark.SparkCatalog",
+    "spark.sql.catalog.demo.type": "rest",
+    "spark.sql.catalog.demo.uri": "http://rest:8181",
+    "spark.sql.catalog.demo.io-impl": "org.apache.iceberg.hadoop.HadoopFileIO",
+    "spark.sql.catalog.demo.warehouse": "hdfs://namenode:9000/warehouse",
+    "spark.sql.defaultCatalog": "demo",
+
+    # Spark event logs
+    "spark.eventLog.enabled": "true",
+    "spark.eventLog.dir": "hdfs://namenode:9000/spark-events",
+}
 
 TABLES = ["customers", "products", "orders", "order_items"]
 
@@ -34,13 +71,15 @@ def load_config():
     with open(CONFIG_PATH, encoding="utf-8") as file:
         config = json.load(file)
 
-    if set(config) != set(TABLES):
-        raise ValueError("config.json must contain exactly all four tables")
+        config = config.get("tables", {})
 
-    if any(mode not in ("full", "incremental") for mode in config.values()):
-        raise ValueError("Mode must be 'full' or 'incremental'")
+        if set(config) != set(TABLES):
+            raise ValueError("config.json must contain exactly all four tables")
 
-    return config
+        if any(mode not in ("full", "incremental") for mode in config.values()):
+            raise ValueError("Mode must be 'full' or 'incremental'")
+
+        return config
 
 
 def extract_and_save(table_name, **context):
@@ -119,7 +158,7 @@ def extract_and_save(table_name, **context):
     with open(local_path, "rb") as file:
         response = requests.put(
             f"{HDFS_URL}/webhdfs/v1{hdfs_path}",
-            params={"op": "CREATE", "overwrite": "false"},
+            params={"op": "CREATE", "overwrite": "false", "user.name": "airflow"},
             allow_redirects=True,
             data=file,
         )
@@ -145,6 +184,8 @@ def build_table_group(table_name):
             task_id="get_watermark",
             application=f"{SPARK_JOBS}/get_watermark.py",
             conn_id="spark_default",
+            conf=SPARK_CONF,
+            packages=SPARK_PACKAGES,
             application_args=[
                 "--table-name", table_name,
                 "--output-path",
@@ -164,6 +205,8 @@ def build_table_group(table_name):
             task_id="update_watermark",
             application=f"{SPARK_JOBS}/update_watermark.py",
             conn_id="spark_default",
+            conf=SPARK_CONF,
+            packages=SPARK_PACKAGES,
             application_args=[
                 "--table-name", table_name,
                 "--updated-at",
@@ -190,5 +233,10 @@ with DAG(
     tags=["source", "incremental", "landing"],
 ) as dag:
 
-    for table in TABLES:
+    groups = [
         build_table_group(table)
+        for table in TABLES
+    ]
+
+    for current_group, next_group in zip(groups, groups[1:]):
+        current_group >> next_group
