@@ -15,6 +15,7 @@ x-airflow-common: &airflow-common
     AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_JWT_SECRET:?AIRFLOW_JWT_SECRET is required}
     HADOOP_CONF_DIR: /opt/hadoop-conf
     PYTHONPATH: /opt/airflow
+    AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY}
   volumes:
     - ../../applications/airflow/dags:/opt/airflow/dags
     - ../../applications/airflow/templates:/opt/airflow/templates:ro
