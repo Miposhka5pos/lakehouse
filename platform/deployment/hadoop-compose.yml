@@ -1,6 +1,12 @@
+x-hadoop-image: &hadoop-image
+  image: lakehouse-hadoop:3.4.3
+  build:
+    context: ../services/hadoop
+    dockerfile: Dockerfile
+
 services:
   namenode:
-    image: lakehouse-hadoop:3.4.3
+    <<: *hadoop-image
     hostname: namenode
     user: hadoop
     entrypoint: ["/usr/local/bin/dumb-init", "--"]
@@ -32,7 +38,7 @@ services:
       - iceberg_net
 
   hdfs-init:
-    image: lakehouse-hadoop:3.4.3
+    <<: *hadoop-image
     hostname: hdfs-init
     user: hadoop
     entrypoint: ["/bin/bash", "/opt/hadoop/init-hdfs.sh"]
@@ -50,7 +56,7 @@ services:
       - iceberg_net
 
   datanode:
-    image: lakehouse-hadoop:3.4.3
+    <<: *hadoop-image
     hostname: datanode
     user: hadoop
     command: ["/opt/hadoop/bin/hdfs", "datanode"]
@@ -74,7 +80,7 @@ services:
       - iceberg_net
 
   resourcemanager:
-    image: lakehouse-hadoop:3.4.3
+    <<: *hadoop-image
     hostname: resourcemanager
     user: hadoop
     command: ["/opt/hadoop/bin/yarn", "resourcemanager"]
@@ -99,7 +105,7 @@ services:
       - iceberg_net
 
   nodemanager-1:
-    image: lakehouse-hadoop:3.4.3
+    <<: *hadoop-image
     hostname: nodemanager-1
     user: hadoop
     command: ["/opt/hadoop/bin/yarn", "nodemanager"]
@@ -122,7 +128,7 @@ services:
       - iceberg_net
 
   nodemanager-2:
-    image: lakehouse-hadoop:3.4.3
+    <<: *hadoop-image
     hostname: nodemanager-2
     user: hadoop
     command: ["/opt/hadoop/bin/yarn", "nodemanager"]

@@ -4,14 +4,15 @@ FROM apache/hadoop:3.4.3
 USER root
 
 # Python 3.10 для Spark на YARN
-RUN curl -fL \
-    https://repo.anaconda.com/miniconda/Miniconda3-py310_24.3.0-0-Linux-x86_64.sh \
-    -o /tmp/miniconda.sh \
-    && bash /tmp/miniconda.sh -b -p /opt/conda \
-    && ln -s /opt/conda/bin/python3 /usr/local/bin/python3 \
-    && rm -f /tmp/miniconda.sh
-
-ENV PATH="/opt/conda/bin:${PATH}"
+RUN curl -fL --retry 5 \
+    https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-Linux-x86_64.sh \
+    -o /tmp/miniforge.sh \
+    && bash /tmp/miniforge.sh -b -p /opt/conda \
+    && /opt/conda/bin/conda create -y -p /opt/py310 python=3.10 pip \
+    && ln -s /opt/py310/bin/python3 /usr/local/bin/python3 \
+    && rm -f /tmp/miniforge.sh
+    
+ENV PATH="/opt/py310/bin:/opt/conda/bin:${PATH}"
 
 RUN mkdir -p \
     /data/dfs/name \

@@ -4,7 +4,7 @@ services:
 
   postgres:
     image: postgres:17-alpine
-    container_name: lakehouse-postgres
+    container_name: lakehouse-iceberg-catalog-postgres
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -16,7 +16,7 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./databases/iceberg-catalog-postgres/init:/docker-entrypoint-initdb.d:ro
+      - ../services/postgres/iceberg-catalog/init:/docker-entrypoint-initdb.d:ro
     networks:
       - iceberg_net
     healthcheck:
@@ -90,7 +90,6 @@ services:
 
 volumes:
   postgres_data:
-    external: true
     name: lakehouse_postgres_data
 
 networks:

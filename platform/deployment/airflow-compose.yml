@@ -99,6 +99,3 @@ volumes:
 
 networks:
   airflow_net:
-  iceberg_net:
-    external: true
-    name: lakehouse_iceberg_net

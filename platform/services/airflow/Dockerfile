@@ -20,6 +20,7 @@ USER airflow
 COPY --chown=airflow:root services/airflow/requirements.txt /tmp/requirements.txt
 
 RUN python -m pip install --no-cache-dir \
+    -i https://pypi.tuna.tsinghua.edu.cn/simple \
     "apache-airflow==3.1.8" \
     -r /tmp/requirements.txt
 

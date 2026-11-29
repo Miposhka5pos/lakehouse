@@ -9,7 +9,7 @@ ARG SPARK_VERSION=3.5.10
 ENV SPARK_HOME=/opt/spark
 ENV HADOOP_HOME=/opt/hadoop
 ENV HADOOP_CONF_DIR=/opt/hadoop/etc/hadoop
-ENV PYSPARK_PYTHON=/opt/conda/bin/python3
+ENV PYSPARK_PYTHON=/opt/py310/bin/python3
 ENV PATH="${SPARK_HOME}/bin:${SPARK_HOME}/sbin:${PATH}"
 
 # Install Apache Spark without bundled Hadoop.
@@ -22,7 +22,9 @@ RUN mkdir -p "${SPARK_HOME}" \
     && rm -f /tmp/spark.tgz
 
 # Install Jupyter Notebook.
-RUN python3 -m pip install --no-cache-dir notebook==7.3.2
+RUN python3 -m pip install --no-cache-dir \
+    -i https://pypi.tuna.tsinghua.edu.cn/simple \
+    notebook==7.3.2
 
 # Use Hadoop 3.4.3 libraries from the base image.
 RUN cat > "${SPARK_HOME}/conf/spark-env.sh" <<'EOF'
