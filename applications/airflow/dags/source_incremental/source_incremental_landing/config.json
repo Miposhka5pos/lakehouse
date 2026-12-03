@@ -1,8 +1,8 @@
 {
   "tables": {
-    "customers": "full",
-    "products": "full",
-    "orders": "full",
-    "order_items": "full"
+    "customers": "incremental",
+    "products": "incremental",
+    "orders": "incremental",
+    "order_items": "incremental"
   }
 }
